@@ -1,6 +1,10 @@
-﻿# KnowYourNihongo
+# KnowYourNihongo
 
 A cross-platform Flutter application for learning Japanese Hiragana and basic vocabulary. Built with FlutterFlow and Firebase.
+
+## APK Download Link
+https://drive.google.com/file/d/14V8dL5z1IlLc_ranqiFeqQo4HQY4AnSQ/view?usp=drivesdk
+
 
 ## Features
 
@@ -61,8 +65,6 @@ lib/
 ```
 
 ## Screenshots
-
-<!-- Add screenshots here -->
 
 ## License
 
