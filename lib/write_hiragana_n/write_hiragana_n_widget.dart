@@ -3,13 +3,17 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:painter/painter.dart';
+import '/custom_code/services/hiragana_ocr_service.dart';
 import 'write_hiragana_n_model.dart';
 export 'write_hiragana_n_model.dart';
+import 'dart:typed_data';
 
 class WriteHiraganaNWidget extends StatefulWidget {
   const WriteHiraganaNWidget({Key? key}) : super(key: key);
@@ -22,6 +26,9 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
   late WriteHiraganaNModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+  final List<PainterController> _painterControllers = [];
+  final List<Future<Uint8List?> Function()> _captureFunctions = [];
+  bool _isEvaluating = false;
 
   @override
   void initState() {
@@ -299,6 +306,12 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                                         MediaQuery.sizeOf(context).width * 1.0,
                                     height:
                                         MediaQuery.sizeOf(context).height * 1.0,
+                                    onControllerCreated: (controller, capture) {
+                                      if (_painterControllers.length < 5) {
+                                        _painterControllers.add(controller);
+                                        _captureFunctions.add(capture);
+                                      }
+                                    },
                                   ),
                                 ),
                               ),
@@ -361,6 +374,91 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                                               fontWeight: FontWeight.bold,
                                             ),
                                       ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: AlignmentDirectional(-0.06, 0.6),
+                            child: Padding(
+                              padding: EdgeInsetsDirectional.fromSTEB(
+                                  0.0, 0.0, 60.0, 0.0),
+                              child: InkWell(
+                                splashColor: Colors.transparent,
+                                focusColor: Colors.transparent,
+                                hoverColor: Colors.transparent,
+                                highlightColor: Colors.transparent,
+                                onTap: _isEvaluating
+                                    ? null
+                                    : () async {
+                                    setState(() => _isEvaluating = true);
+                                    if (_painterControllers.length > 0) {
+                                      final imageBytes = await _captureFunctions[0]();
+                                      if (imageBytes != null) {
+                                        final result = await HiraganaOcrService
+                                            .evaluateDrawing(
+                                          imageBytes: imageBytes,
+                                          expectedCharacter: 'な',
+                                        );
+                                            if (mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(SnackBar(
+                                                 content: Text(result.message),
+                                                backgroundColor:
+                                                    result.isCorrect
+                                                        ? Colors.green
+                                                        : Colors.red,
+                                              ));
+                                            }
+                                          }
+                                        }
+                                        setState(() => _isEvaluating = false);
+                                      },
+                                child: Material(
+                                  color: Colors.transparent,
+                                  elevation: 10.0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.only(
+                                      bottomLeft: Radius.circular(40.0),
+                                      bottomRight: Radius.circular(40.0),
+                                      topLeft: Radius.circular(40.0),
+                                      topRight: Radius.circular(40.0),
+                                    ),
+                                  ),
+                                  child: Container(
+                                    width: 192.0,
+                                    height: 60.0,
+                                    decoration: BoxDecoration(
+                                      color: FlutterFlowTheme.of(context)
+                                          .secondaryBackground,
+                                      borderRadius: BorderRadius.only(
+                                        bottomLeft: Radius.circular(40.0),
+                                        bottomRight: Radius.circular(40.0),
+                                        topLeft: Radius.circular(40.0),
+                                        topRight: Radius.circular(40.0),
+                                      ),
+                                      shape: BoxShape.rectangle,
+                                      border: Border.all(
+                                        color: FlutterFlowTheme.of(context)
+                                            .primaryText,
+                                      ),
+                                    ),
+                                    child: Align(
+                                      alignment: AlignmentDirectional(0.0, 0.0),
+                                      child: _isEvaluating
+                                          ? CircularProgressIndicator()
+                                          : Text(
+                                              'EVALUATE',
+                                              textAlign: TextAlign.center,
+                                              style: FlutterFlowTheme.of(context)
+                                                  .titleLarge
+                                                  .override(
+                                                    fontFamily: 'Merriweather',
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
                                     ),
                                   ),
                                 ),
@@ -436,6 +534,12 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -498,6 +602,91 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                                           fontWeight: FontWeight.bold,
                                         ),
                                   ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional(-0.06, 0.6),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              0.0, 0.0, 60.0, 0.0),
+                          child: InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: _isEvaluating
+                                ? null
+                                : () async {
+                                    setState(() => _isEvaluating = true);
+                                    if (_painterControllers.length > 1) {
+                                      final imageBytes = await _captureFunctions[1]();
+                                      if (imageBytes != null) {
+                                        final result = await HiraganaOcrService
+                                            .evaluateDrawing(
+                                          imageBytes: imageBytes,
+                                          expectedCharacter: 'に',
+                                        );
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(SnackBar(
+                                             content: Text(result.message),
+                                                backgroundColor:
+                                                    result.isCorrect
+                                                    ? Colors.green
+                                                    : Colors.red,
+                                          ));
+                                        }
+                                      }
+                                    }
+                                    setState(() => _isEvaluating = false);
+                                  },
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 10.0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(40.0),
+                                  bottomRight: Radius.circular(40.0),
+                                  topLeft: Radius.circular(40.0),
+                                  topRight: Radius.circular(40.0),
+                                ),
+                              ),
+                              child: Container(
+                                width: 192.0,
+                                height: 60.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(40.0),
+                                    bottomRight: Radius.circular(40.0),
+                                    topLeft: Radius.circular(40.0),
+                                    topRight: Radius.circular(40.0),
+                                  ),
+                                  shape: BoxShape.rectangle,
+                                  border: Border.all(
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  child: _isEvaluating
+                                      ? CircularProgressIndicator()
+                                      : Text(
+                                          'EVALUATE',
+                                          textAlign: TextAlign.center,
+                                          style: FlutterFlowTheme.of(context)
+                                              .titleLarge
+                                              .override(
+                                                fontFamily: 'Merriweather',
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
                                 ),
                               ),
                             ),
@@ -570,6 +759,12 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -632,6 +827,91 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                                           fontWeight: FontWeight.bold,
                                         ),
                                   ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional(-0.06, 0.6),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              0.0, 0.0, 60.0, 0.0),
+                          child: InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: _isEvaluating
+                                ? null
+                                : () async {
+                                    setState(() => _isEvaluating = true);
+                                    if (_painterControllers.length > 2) {
+                                      final imageBytes = await _captureFunctions[2]();
+                                      if (imageBytes != null) {
+                                        final result = await HiraganaOcrService
+                                            .evaluateDrawing(
+                                          imageBytes: imageBytes,
+                                          expectedCharacter: 'ぬ',
+                                        );
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(SnackBar(
+                                             content: Text(result.message),
+                                                backgroundColor:
+                                                    result.isCorrect
+                                                    ? Colors.green
+                                                    : Colors.red,
+                                          ));
+                                        }
+                                      }
+                                    }
+                                    setState(() => _isEvaluating = false);
+                                  },
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 10.0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(40.0),
+                                  bottomRight: Radius.circular(40.0),
+                                  topLeft: Radius.circular(40.0),
+                                  topRight: Radius.circular(40.0),
+                                ),
+                              ),
+                              child: Container(
+                                width: 192.0,
+                                height: 60.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(40.0),
+                                    bottomRight: Radius.circular(40.0),
+                                    topLeft: Radius.circular(40.0),
+                                    topRight: Radius.circular(40.0),
+                                  ),
+                                  shape: BoxShape.rectangle,
+                                  border: Border.all(
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  child: _isEvaluating
+                                      ? CircularProgressIndicator()
+                                      : Text(
+                                          'EVALUATE',
+                                          textAlign: TextAlign.center,
+                                          style: FlutterFlowTheme.of(context)
+                                              .titleLarge
+                                              .override(
+                                                fontFamily: 'Merriweather',
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
                                 ),
                               ),
                             ),
@@ -704,6 +984,12 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -766,6 +1052,91 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                                           fontWeight: FontWeight.bold,
                                         ),
                                   ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional(-0.06, 0.6),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              0.0, 0.0, 60.0, 0.0),
+                          child: InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: _isEvaluating
+                                ? null
+                                : () async {
+                                    setState(() => _isEvaluating = true);
+                                    if (_painterControllers.length > 3) {
+                                      final imageBytes = await _captureFunctions[3]();
+                                      if (imageBytes != null) {
+                                        final result = await HiraganaOcrService
+                                            .evaluateDrawing(
+                                          imageBytes: imageBytes,
+                                          expectedCharacter: 'ね',
+                                        );
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(SnackBar(
+                                             content: Text(result.message),
+                                                backgroundColor:
+                                                    result.isCorrect
+                                                    ? Colors.green
+                                                    : Colors.red,
+                                          ));
+                                        }
+                                      }
+                                    }
+                                    setState(() => _isEvaluating = false);
+                                  },
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 10.0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(40.0),
+                                  bottomRight: Radius.circular(40.0),
+                                  topLeft: Radius.circular(40.0),
+                                  topRight: Radius.circular(40.0),
+                                ),
+                              ),
+                              child: Container(
+                                width: 192.0,
+                                height: 60.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(40.0),
+                                    bottomRight: Radius.circular(40.0),
+                                    topLeft: Radius.circular(40.0),
+                                    topRight: Radius.circular(40.0),
+                                  ),
+                                  shape: BoxShape.rectangle,
+                                  border: Border.all(
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  child: _isEvaluating
+                                      ? CircularProgressIndicator()
+                                      : Text(
+                                          'EVALUATE',
+                                          textAlign: TextAlign.center,
+                                          style: FlutterFlowTheme.of(context)
+                                              .titleLarge
+                                              .override(
+                                                fontFamily: 'Merriweather',
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
                                 ),
                               ),
                             ),
@@ -838,6 +1209,12 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -897,6 +1274,91 @@ class _WriteHiraganaNWidgetState extends State<WriteHiraganaNWidget> {
                                           fontWeight: FontWeight.bold,
                                         ),
                                   ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional(-0.06, 0.6),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              0.0, 0.0, 60.0, 0.0),
+                          child: InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: _isEvaluating
+                                ? null
+                                : () async {
+                                    setState(() => _isEvaluating = true);
+                                    if (_painterControllers.length > 4) {
+                                      final imageBytes = await _captureFunctions[4]();
+                                      if (imageBytes != null) {
+                                        final result = await HiraganaOcrService
+                                            .evaluateDrawing(
+                                          imageBytes: imageBytes,
+                                          expectedCharacter: 'の',
+                                        );
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(SnackBar(
+                                             content: Text(result.message),
+                                                backgroundColor:
+                                                    result.isCorrect
+                                                    ? Colors.green
+                                                    : Colors.red,
+                                          ));
+                                        }
+                                      }
+                                    }
+                                    setState(() => _isEvaluating = false);
+                                  },
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 10.0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(40.0),
+                                  bottomRight: Radius.circular(40.0),
+                                  topLeft: Radius.circular(40.0),
+                                  topRight: Radius.circular(40.0),
+                                ),
+                              ),
+                              child: Container(
+                                width: 192.0,
+                                height: 60.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(40.0),
+                                    bottomRight: Radius.circular(40.0),
+                                    topLeft: Radius.circular(40.0),
+                                    topRight: Radius.circular(40.0),
+                                  ),
+                                  shape: BoxShape.rectangle,
+                                  border: Border.all(
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  child: _isEvaluating
+                                      ? CircularProgressIndicator()
+                                      : Text(
+                                          'EVALUATE',
+                                          textAlign: TextAlign.center,
+                                          style: FlutterFlowTheme.of(context)
+                                              .titleLarge
+                                              .override(
+                                                fontFamily: 'Merriweather',
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
                                 ),
                               ),
                             ),

@@ -3,6 +3,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -10,6 +11,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'write_hiragana_y_model.dart';
 export 'write_hiragana_y_model.dart';
+import 'package:painter/painter.dart';
+import '/custom_code/services/hiragana_ocr_service.dart';
+import 'dart:typed_data';
 
 class WriteHiraganaYWidget extends StatefulWidget {
   const WriteHiraganaYWidget({Key? key}) : super(key: key);
@@ -22,6 +26,9 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
   late WriteHiraganaYModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+  final List<PainterController> _painterControllers = [];
+  final List<Future<Uint8List?> Function()> _captureFunctions = [];
+  bool _isEvaluating = false;
 
   @override
   void initState() {
@@ -34,6 +41,50 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
     _model.dispose();
 
     super.dispose();
+  }
+
+  Future<void> _evaluateCharacter(int pageIndex) async {
+    if (_isEvaluating || pageIndex >= _painterControllers.length) return;
+
+    setState(() => _isEvaluating = true);
+
+    final controller = _painterControllers[pageIndex];
+    final imageBytes = await _captureFunctions[pageIndex]();
+    if (imageBytes == null || imageBytes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Please draw the character first')),
+      );
+      setState(() => _isEvaluating = false);
+      return;
+    }
+
+    final characters = ['や', 'ゆ', 'よ'];
+    final targetChar = characters[pageIndex];
+
+    final result = await HiraganaOcrService.evaluateDrawing(
+      imageBytes: imageBytes,
+      expectedCharacter: targetChar,
+    );
+
+    if (!mounted) return;
+
+    if (result.isCorrect) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Correct! You wrote "$targetChar" correctly!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    }
+
+    setState(() => _isEvaluating = false);
   }
 
   @override
@@ -276,8 +327,8 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
                                 width: 280.0,
                                 height: 280.0,
                                 decoration: BoxDecoration(
-                                  color: FlutterFlowTheme.of(context)
-                                      .secondaryBackground,
+                                  color:
+                                      FlutterFlowTheme.of(context).secondaryBackground,
                                   borderRadius: BorderRadius.only(
                                     bottomLeft: Radius.circular(0.0),
                                     bottomRight: Radius.circular(0.0),
@@ -292,13 +343,18 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
                                 ),
                                 child: Container(
                                   width: MediaQuery.sizeOf(context).width * 1.0,
-                                  height:
-                                      MediaQuery.sizeOf(context).height * 1.0,
+                                  height: MediaQuery.sizeOf(context).height * 1.0,
                                   child: custom_widgets.CustomPainter(
                                     width:
                                         MediaQuery.sizeOf(context).width * 1.0,
                                     height:
                                         MediaQuery.sizeOf(context).height * 1.0,
+                                    onControllerCreated: (controller, capture) {
+                                      if (_painterControllers.length < 3) {
+                                        _painterControllers.add(controller);
+                                        _captureFunctions.add(capture);
+                                      }
+                                    },
                                   ),
                                 ),
                               ),
@@ -365,6 +421,34 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
                                   ),
                                 ),
                               ),
+                            ),
+                          ),
+                          Align(
+                            alignment: AlignmentDirectional(0.5, 0.75),
+                            child: Padding(
+                              padding: EdgeInsetsDirectional.fromSTEB(
+                                  0.0, 0.0, 60.0, 0.0),
+                              child: _isEvaluating
+                                  ? CircularProgressIndicator()
+                                  : ElevatedButton(
+                                      onPressed: () => _evaluateCharacter(0),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.blue,
+                                        foregroundColor: Colors.white,
+                                        padding: EdgeInsets.symmetric(
+                                            horizontal: 32, vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(30),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'EVALUATE や',
+                                        style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
                             ),
                           ),
                           Align(
@@ -436,6 +520,12 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 3) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -505,6 +595,33 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
                         ),
                       ),
                       Align(
+                        alignment: AlignmentDirectional(0.5, 0.75),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              0.0, 0.0, 60.0, 0.0),
+                          child: _isEvaluating
+                              ? CircularProgressIndicator()
+                              : ElevatedButton(
+                                  onPressed: () => _evaluateCharacter(1),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.blue,
+                                    foregroundColor: Colors.white,
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 32, vertical: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(30),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'EVALUATE ゆ',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      Align(
                         alignment: AlignmentDirectional(-0.06, -1.09),
                         child: Padding(
                           padding: EdgeInsetsDirectional.fromSTEB(
@@ -570,6 +687,12 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 3) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -633,6 +756,33 @@ class _WriteHiraganaYWidgetState extends State<WriteHiraganaYWidget> {
                               ),
                             ),
                           ),
+                        ),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional(0.5, 0.75),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              0.0, 0.0, 60.0, 0.0),
+                          child: _isEvaluating
+                              ? CircularProgressIndicator()
+                              : ElevatedButton(
+                                  onPressed: () => _evaluateCharacter(2),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.blue,
+                                    foregroundColor: Colors.white,
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 32, vertical: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(30),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'EVALUATE よ',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                ),
                         ),
                       ),
                       Align(

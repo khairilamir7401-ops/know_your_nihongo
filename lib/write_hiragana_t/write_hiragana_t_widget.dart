@@ -3,6 +3,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -10,6 +11,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'write_hiragana_t_model.dart';
 export 'write_hiragana_t_model.dart';
+import 'package:painter/painter.dart';
+import '/custom_code/services/hiragana_ocr_service.dart';
+import 'dart:typed_data';
 
 class WriteHiraganaTWidget extends StatefulWidget {
   const WriteHiraganaTWidget({Key? key}) : super(key: key);
@@ -22,6 +26,9 @@ class _WriteHiraganaTWidgetState extends State<WriteHiraganaTWidget> {
   late WriteHiraganaTModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+  final List<PainterController> _painterControllers = [];
+  final List<Future<Uint8List?> Function()> _captureFunctions = [];
+  bool _isEvaluating = false;
 
   @override
   void initState() {
@@ -299,6 +306,12 @@ class _WriteHiraganaTWidgetState extends State<WriteHiraganaTWidget> {
                                         MediaQuery.sizeOf(context).width * 1.0,
                                     height:
                                         MediaQuery.sizeOf(context).height * 1.0,
+                                    onControllerCreated: (controller, capture) {
+                                      if (_painterControllers.length < 5) {
+                                        _painterControllers.add(controller);
+                                        _captureFunctions.add(capture);
+                                      }
+                                    },
                                   ),
                                 ),
                               ),
@@ -366,9 +379,127 @@ class _WriteHiraganaTWidgetState extends State<WriteHiraganaTWidget> {
                                 ),
                               ),
                             ),
-                          ),
-                          Align(
-                            alignment: AlignmentDirectional(-0.06, -1.09),
+                           ),
+                           Align(
+                             alignment: AlignmentDirectional(-0.5, 0.6),
+                             child: Padding(
+                               padding: EdgeInsetsDirectional.fromSTEB(
+                                   60.0, 0.0, 0.0, 0.0),
+                               child: InkWell(
+                                 splashColor: Colors.transparent,
+                                 focusColor: Colors.transparent,
+                                 hoverColor: Colors.transparent,
+                                 highlightColor: Colors.transparent,
+                                 onTap: _isEvaluating
+                                     ? null
+                                     : () async {
+                                         final pageIndex = _model.pageViewCurrentIndex;
+                                         if (pageIndex < _painterControllers.length) {
+                                           setState(() => _isEvaluating = true);
+                                           try {
+                                             final imageBytes = await _captureFunctions[pageIndex]();
+                                             final characters = ['た', 'ち', 'つ', 'て', 'と'];
+                                             final result = await HiraganaOcrService.evaluateDrawing(
+                                               imageBytes: imageBytes,
+                                               expectedCharacter: characters[pageIndex],
+                                             );
+                                             if (mounted) {
+                                               await showDialog(
+                                                 context: context,
+                                                 builder: (alertDialogContext) {
+                                                   return AlertDialog(
+                                                     title: Text(result.isCorrect ? 'Correct!' : 'Try Again'),
+                                                     content: Text(result.message),
+                                                     actions: [
+                                                       TextButton(
+                                                         onPressed: () => Navigator.pop(alertDialogContext),
+                                                         child: Text('Ok'),
+                                                       ),
+                                                     ],
+                                                   );
+                                                 },
+                                               );
+                                             }
+                                           } catch (e) {
+                                             if (mounted) {
+                                               await showDialog(
+                                                 context: context,
+                                                 builder: (alertDialogContext) {
+                                                   return AlertDialog(
+                                                     title: Text('Error'),
+                                                     content: Text('Failed to evaluate: $e'),
+                                                     actions: [
+                                                       TextButton(
+                                                         onPressed: () => Navigator.pop(alertDialogContext),
+                                                         child: Text('Ok'),
+                                                       ),
+                                                     ],
+                                                   );
+                                                 },
+                                               );
+                                             }
+                                           } finally {
+                                             if (mounted) setState(() => _isEvaluating = false);
+                                           }
+                                         }
+                                       },
+                                 child: Material(
+                                   color: Colors.transparent,
+                                   elevation: 10.0,
+                                   shape: RoundedRectangleBorder(
+                                     borderRadius: BorderRadius.only(
+                                       bottomLeft: Radius.circular(40.0),
+                                       bottomRight: Radius.circular(40.0),
+                                       topLeft: Radius.circular(40.0),
+                                       topRight: Radius.circular(40.0),
+                                     ),
+                                   ),
+                                   child: Container(
+                                     width: 192.0,
+                                     height: 60.0,
+                                     decoration: BoxDecoration(
+                                       color: FlutterFlowTheme.of(context)
+                                           .secondaryBackground,
+                                       borderRadius: BorderRadius.only(
+                                         bottomLeft: Radius.circular(40.0),
+                                         bottomRight: Radius.circular(40.0),
+                                         topLeft: Radius.circular(40.0),
+                                         topRight: Radius.circular(40.0),
+                                       ),
+                                       shape: BoxShape.rectangle,
+                                       border: Border.all(
+                                         color: FlutterFlowTheme.of(context)
+                                             .primaryText,
+                                       ),
+                                     ),
+                                     child: Align(
+                                       alignment: AlignmentDirectional(0.0, 0.0),
+                                       child: _isEvaluating
+                                           ? SizedBox(
+                                               width: 24.0,
+                                               height: 24.0,
+                                               child: CircularProgressIndicator(
+                                                 strokeWidth: 2.0,
+                                               ),
+                                             )
+                                           : Text(
+                                               'EVALUATE',
+                                               textAlign: TextAlign.center,
+                                               style: FlutterFlowTheme.of(context)
+                                                   .titleLarge
+                                                   .override(
+                                                     fontFamily: 'Merriweather',
+                                                     fontWeight: FontWeight.bold,
+                                                   ),
+                                             ),
+                                     ),
+                                   ),
+                                 ),
+                               ),
+                             ),
+                           ),
+                           Align(
+                             alignment: AlignmentDirectional(-0.06, -1.09),
                             child: Padding(
                               padding: EdgeInsetsDirectional.fromSTEB(
                                   20.0, 100.0, 0.0, 0.0),
@@ -433,6 +564,12 @@ class _WriteHiraganaTWidgetState extends State<WriteHiraganaTWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -567,6 +704,12 @@ class _WriteHiraganaTWidgetState extends State<WriteHiraganaTWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -701,6 +844,12 @@ class _WriteHiraganaTWidgetState extends State<WriteHiraganaTWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -835,6 +984,12 @@ class _WriteHiraganaTWidgetState extends State<WriteHiraganaTWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),

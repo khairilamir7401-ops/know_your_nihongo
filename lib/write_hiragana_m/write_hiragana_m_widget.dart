@@ -3,6 +3,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -10,6 +11,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'write_hiragana_m_model.dart';
 export 'write_hiragana_m_model.dart';
+import 'package:painter/painter.dart';
+import '/custom_code/services/hiragana_ocr_service.dart';
+import 'dart:typed_data';
 
 class WriteHiraganaMWidget extends StatefulWidget {
   const WriteHiraganaMWidget({Key? key}) : super(key: key);
@@ -22,6 +26,68 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
   late WriteHiraganaMModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
+  final List<PainterController> _painterControllers = [];
+  final List<Future<Uint8List?> Function()> _captureFunctions = [];
+  bool _isEvaluating = false;
+
+  Future<void> _evaluateCharacter(String character, int pageIndex) async {
+    if (_isEvaluating || _painterControllers.length <= pageIndex) return;
+
+    setState(() => _isEvaluating = true);
+
+    try {
+      final imageBytes = await _captureFunctions[pageIndex]();
+      final result = await HiraganaOcrService.evaluateDrawing(
+        imageBytes: imageBytes,
+        expectedCharacter: character,
+      );
+
+      if (mounted) {
+        await showDialog(
+          context: context,
+          builder: (alertDialogContext) {
+            return AlertDialog(
+              title: Text(result.isCorrect ? 'Correct!' : 'Try Again'),
+              content: Text(result.message),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(alertDialogContext),
+                  child: Text('OK'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(alertDialogContext);
+                    _painterControllers[pageIndex].clear();
+                  },
+                  child: Text('Try Again'),
+                ),
+              ],
+            );
+          },
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        await showDialog(
+          context: context,
+          builder: (alertDialogContext) {
+            return AlertDialog(
+              title: Text('Error'),
+              content: Text('Failed to evaluate: $e'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(alertDialogContext),
+                  child: Text('OK'),
+                ),
+              ],
+            );
+          },
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isEvaluating = false);
+    }
+  }
 
   @override
   void initState() {
@@ -303,6 +369,12 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                                       height:
                                           MediaQuery.sizeOf(context).height *
                                               1.0,
+                                      onControllerCreated: (controller, capture) {
+                                        if (_painterControllers.length < 5) {
+                                          _painterControllers.add(controller);
+                                          _captureFunctions.add(capture);
+                                        }
+                                      },
                                     ),
                                   ),
                                 ),
@@ -319,8 +391,10 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                                   hoverColor: Colors.transparent,
                                   highlightColor: Colors.transparent,
                                   onTap: () async {
-                                    await _model.pageViewController?.nextPage(
-                                      duration: Duration(milliseconds: 300),
+                                    await _model.pageViewController
+                                        ?.nextPage(
+                                      duration:
+                                          Duration(milliseconds: 300),
                                       curve: Curves.ease,
                                     );
                                   },
@@ -373,12 +447,83 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                               ),
                             ),
                             Align(
+                              alignment: AlignmentDirectional(-0.5, 0.6),
+                              child: Padding(
+                                padding: EdgeInsetsDirectional.fromSTEB(
+                                    60.0, 0.0, 0.0, 0.0),
+                                child: InkWell(
+                                  splashColor: Colors.transparent,
+                                  focusColor: Colors.transparent,
+                                  hoverColor: Colors.transparent,
+                                  highlightColor: Colors.transparent,
+                                  onTap: _isEvaluating
+                                      ? null
+                                      : () => _evaluateCharacter('ま', 0),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    elevation: 10.0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.only(
+                                        bottomLeft: Radius.circular(40.0),
+                                        bottomRight: Radius.circular(40.0),
+                                        topLeft: Radius.circular(40.0),
+                                        topRight: Radius.circular(40.0),
+                                      ),
+                                    ),
+                                    child: Container(
+                                      width: 192.0,
+                                      height: 60.0,
+                                      decoration: BoxDecoration(
+                                        color: FlutterFlowTheme.of(context)
+                                            .secondaryBackground,
+                                        borderRadius: BorderRadius.only(
+                                          bottomLeft: Radius.circular(40.0),
+                                          bottomRight: Radius.circular(40.0),
+                                          topLeft: Radius.circular(40.0),
+                                          topRight: Radius.circular(40.0),
+                                        ),
+                                        shape: BoxShape.rectangle,
+                                        border: Border.all(
+                                          color: FlutterFlowTheme.of(context)
+                                              .primaryText,
+                                        ),
+                                      ),
+                                      child: Align(
+                                        alignment:
+                                            AlignmentDirectional(0.0, 0.0),
+                                        child: _isEvaluating
+                                            ? SizedBox(
+                                                width: 24.0,
+                                                height: 24.0,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2.0,
+                                                ),
+                                              )
+                                            : Text(
+                                                'EVALUATE',
+                                                textAlign: TextAlign.center,
+                                                style: FlutterFlowTheme.of(
+                                                        context)
+                                                    .titleLarge
+                                                    .override(
+                                                      fontFamily: 'Merriweather',
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Align(
                               alignment: AlignmentDirectional(-0.06, -1.09),
                               child: Padding(
                                 padding: EdgeInsetsDirectional.fromSTEB(
                                     20.0, 100.0, 0.0, 0.0),
                                 child: Container(
-                                  width: MediaQuery.sizeOf(context).width * 0.3,
+                                  width:
+                                      MediaQuery.sizeOf(context).width * 0.3,
                                   height: 100.0,
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.only(
@@ -442,6 +587,12 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
                                 height: MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -493,7 +644,8 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                                   ),
                                 ),
                                 child: Align(
-                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  alignment:
+                                      AlignmentDirectional(0.0, 0.0),
                                   child: Text(
                                     'NEXT',
                                     textAlign: TextAlign.center,
@@ -511,12 +663,83 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                         ),
                       ),
                       Align(
+                        alignment: AlignmentDirectional(-0.5, 0.6),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              60.0, 0.0, 0.0, 0.0),
+                          child: InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: _isEvaluating
+                                ? null
+                                : () => _evaluateCharacter('み', 1),
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 10.0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(40.0),
+                                  bottomRight: Radius.circular(40.0),
+                                  topLeft: Radius.circular(40.0),
+                                  topRight: Radius.circular(40.0),
+                                ),
+                              ),
+                              child: Container(
+                                width: 192.0,
+                                height: 60.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(40.0),
+                                    bottomRight: Radius.circular(40.0),
+                                    topLeft: Radius.circular(40.0),
+                                    topRight: Radius.circular(40.0),
+                                  ),
+                                  shape: BoxShape.rectangle,
+                                  border: Border.all(
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment:
+                                      AlignmentDirectional(0.0, 0.0),
+                                  child: _isEvaluating
+                                      ? SizedBox(
+                                          width: 24.0,
+                                          height: 24.0,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.0,
+                                          ),
+                                        )
+                                      : Text(
+                                          'EVALUATE',
+                                          textAlign: TextAlign.center,
+                                          style: FlutterFlowTheme.of(
+                                                  context)
+                                              .titleLarge
+                                              .override(
+                                                fontFamily: 'Merriweather',
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
                         alignment: AlignmentDirectional(-0.06, -1.09),
                         child: Padding(
                           padding: EdgeInsetsDirectional.fromSTEB(
                               20.0, 100.0, 0.0, 0.0),
                           child: Container(
-                            width: MediaQuery.sizeOf(context).width * 0.3,
+                            width:
+                                MediaQuery.sizeOf(context).width * 0.3,
                             height: 100.0,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.only(
@@ -571,11 +794,20 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                               ),
                             ),
                             child: Container(
-                              width: MediaQuery.sizeOf(context).width * 1.0,
-                              height: MediaQuery.sizeOf(context).height * 1.0,
+                              width:
+                                  MediaQuery.sizeOf(context).width * 1.0,
+                              height:
+                                  MediaQuery.sizeOf(context).height * 1.0,
                               child: custom_widgets.CustomPainter(
                                 width: MediaQuery.sizeOf(context).width * 1.0,
-                                height: MediaQuery.sizeOf(context).height * 1.0,
+                                height:
+                                    MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -627,7 +859,8 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                                   ),
                                 ),
                                 child: Align(
-                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  alignment:
+                                      AlignmentDirectional(0.0, 0.0),
                                   child: Text(
                                     'NEXT',
                                     textAlign: TextAlign.center,
@@ -645,12 +878,83 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                         ),
                       ),
                       Align(
+                        alignment: AlignmentDirectional(-0.5, 0.6),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              60.0, 0.0, 0.0, 0.0),
+                          child: InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: _isEvaluating
+                                ? null
+                                : () => _evaluateCharacter('む', 2),
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 10.0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(40.0),
+                                  bottomRight: Radius.circular(40.0),
+                                  topLeft: Radius.circular(40.0),
+                                  topRight: Radius.circular(40.0),
+                                ),
+                              ),
+                              child: Container(
+                                width: 192.0,
+                                height: 60.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(40.0),
+                                    bottomRight: Radius.circular(40.0),
+                                    topLeft: Radius.circular(40.0),
+                                    topRight: Radius.circular(40.0),
+                                  ),
+                                  shape: BoxShape.rectangle,
+                                  border: Border.all(
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment:
+                                      AlignmentDirectional(0.0, 0.0),
+                                  child: _isEvaluating
+                                      ? SizedBox(
+                                          width: 24.0,
+                                          height: 24.0,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.0,
+                                          ),
+                                        )
+                                      : Text(
+                                          'EVALUATE',
+                                          textAlign: TextAlign.center,
+                                          style: FlutterFlowTheme.of(
+                                                  context)
+                                              .titleLarge
+                                              .override(
+                                                fontFamily: 'Merriweather',
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
                         alignment: AlignmentDirectional(-0.06, -1.09),
                         child: Padding(
                           padding: EdgeInsetsDirectional.fromSTEB(
                               20.0, 100.0, 0.0, 0.0),
                           child: Container(
-                            width: MediaQuery.sizeOf(context).width * 0.3,
+                            width:
+                                MediaQuery.sizeOf(context).width * 0.3,
                             height: 100.0,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.only(
@@ -705,11 +1009,21 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                               ),
                             ),
                             child: Container(
-                              width: MediaQuery.sizeOf(context).width * 1.0,
-                              height: MediaQuery.sizeOf(context).height * 1.0,
+                              width:
+                                  MediaQuery.sizeOf(context).width * 1.0,
+                              height:
+                                  MediaQuery.sizeOf(context).height * 1.0,
                               child: custom_widgets.CustomPainter(
-                                width: MediaQuery.sizeOf(context).width * 1.0,
-                                height: MediaQuery.sizeOf(context).height * 1.0,
+                                width:
+                                    MediaQuery.sizeOf(context).width * 1.0,
+                                height:
+                                    MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -761,7 +1075,8 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                                   ),
                                 ),
                                 child: Align(
-                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  alignment:
+                                      AlignmentDirectional(0.0, 0.0),
                                   child: Text(
                                     'NEXT',
                                     textAlign: TextAlign.center,
@@ -779,12 +1094,83 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                         ),
                       ),
                       Align(
+                        alignment: AlignmentDirectional(-0.5, 0.6),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              60.0, 0.0, 0.0, 0.0),
+                          child: InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: _isEvaluating
+                                ? null
+                                : () => _evaluateCharacter('め', 3),
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 10.0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(40.0),
+                                  bottomRight: Radius.circular(40.0),
+                                  topLeft: Radius.circular(40.0),
+                                  topRight: Radius.circular(40.0),
+                                ),
+                              ),
+                              child: Container(
+                                width: 192.0,
+                                height: 60.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(40.0),
+                                    bottomRight: Radius.circular(40.0),
+                                    topLeft: Radius.circular(40.0),
+                                    topRight: Radius.circular(40.0),
+                                  ),
+                                  shape: BoxShape.rectangle,
+                                  border: Border.all(
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment:
+                                      AlignmentDirectional(0.0, 0.0),
+                                  child: _isEvaluating
+                                      ? SizedBox(
+                                          width: 24.0,
+                                          height: 24.0,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.0,
+                                          ),
+                                        )
+                                      : Text(
+                                          'EVALUATE',
+                                          textAlign: TextAlign.center,
+                                          style: FlutterFlowTheme.of(
+                                                  context)
+                                              .titleLarge
+                                              .override(
+                                                fontFamily: 'Merriweather',
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
                         alignment: AlignmentDirectional(-0.06, -1.09),
                         child: Padding(
                           padding: EdgeInsetsDirectional.fromSTEB(
                               20.0, 100.0, 0.0, 0.0),
                           child: Container(
-                            width: MediaQuery.sizeOf(context).width * 0.3,
+                            width:
+                                MediaQuery.sizeOf(context).width * 0.3,
                             height: 100.0,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.only(
@@ -839,11 +1225,21 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                               ),
                             ),
                             child: Container(
-                              width: MediaQuery.sizeOf(context).width * 1.0,
-                              height: MediaQuery.sizeOf(context).height * 1.0,
+                              width:
+                                  MediaQuery.sizeOf(context).width * 1.0,
+                              height:
+                                  MediaQuery.sizeOf(context).height * 1.0,
                               child: custom_widgets.CustomPainter(
-                                width: MediaQuery.sizeOf(context).width * 1.0,
-                                height: MediaQuery.sizeOf(context).height * 1.0,
+                                width:
+                                    MediaQuery.sizeOf(context).width * 1.0,
+                                height:
+                                    MediaQuery.sizeOf(context).height * 1.0,
+                                onControllerCreated: (controller, capture) {
+                                  if (_painterControllers.length < 5) {
+                                    _painterControllers.add(controller);
+                                    _captureFunctions.add(capture);
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -892,7 +1288,8 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                                   ),
                                 ),
                                 child: Align(
-                                  alignment: AlignmentDirectional(0.0, 0.0),
+                                  alignment:
+                                      AlignmentDirectional(0.0, 0.0),
                                   child: Text(
                                     'NEXT',
                                     textAlign: TextAlign.center,
@@ -910,12 +1307,83 @@ class _WriteHiraganaMWidgetState extends State<WriteHiraganaMWidget> {
                         ),
                       ),
                       Align(
+                        alignment: AlignmentDirectional(-0.5, 0.6),
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                              60.0, 0.0, 0.0, 0.0),
+                          child: InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: _isEvaluating
+                                ? null
+                                : () => _evaluateCharacter('も', 4),
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 10.0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(40.0),
+                                  bottomRight: Radius.circular(40.0),
+                                  topLeft: Radius.circular(40.0),
+                                  topRight: Radius.circular(40.0),
+                                ),
+                              ),
+                              child: Container(
+                                width: 192.0,
+                                height: 60.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(40.0),
+                                    bottomRight: Radius.circular(40.0),
+                                    topLeft: Radius.circular(40.0),
+                                    topRight: Radius.circular(40.0),
+                                  ),
+                                  shape: BoxShape.rectangle,
+                                  border: Border.all(
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment:
+                                      AlignmentDirectional(0.0, 0.0),
+                                  child: _isEvaluating
+                                      ? SizedBox(
+                                          width: 24.0,
+                                          height: 24.0,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.0,
+                                          ),
+                                        )
+                                      : Text(
+                                          'EVALUATE',
+                                          textAlign: TextAlign.center,
+                                          style: FlutterFlowTheme.of(
+                                                  context)
+                                              .titleLarge
+                                              .override(
+                                                fontFamily: 'Merriweather',
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
                         alignment: AlignmentDirectional(-0.06, -1.09),
                         child: Padding(
                           padding: EdgeInsetsDirectional.fromSTEB(
                               20.0, 100.0, 0.0, 0.0),
                           child: Container(
-                            width: MediaQuery.sizeOf(context).width * 0.3,
+                            width:
+                                MediaQuery.sizeOf(context).width * 0.3,
                             height: 100.0,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.only(
